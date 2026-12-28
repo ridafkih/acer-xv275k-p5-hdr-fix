@@ -16,6 +16,7 @@ enum {
     LENGTH_FLAG = 0x80,
     ATTEMPTS = 4,
     REPLY_DELAY_US = 60000,
+    WRITE_DELAY_US = 100000,
     MAX_PAYLOAD = 35,
 };
 
@@ -90,6 +91,13 @@ DDCStatus ddc_get(DDCMonitor monitor, uint8_t code, DDCValue *value) {
         return DDC_OK;
     }
     return DDC_NO_REPLY;
+}
+
+bool ddc_set(DDCMonitor monitor, uint8_t code, uint16_t value) {
+    const uint8_t command[] = {0x03, code, (uint8_t)(value >> 8), (uint8_t)value};
+    bool sent = send_payload(monitor, command, sizeof command);
+    usleep(WRITE_DELAY_US);
+    return sent;
 }
 
 bool ddc_capabilities(DDCMonitor monitor, char *text, size_t capacity) {

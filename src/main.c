@@ -6,7 +6,7 @@
 #include <time.h>
 
 static int usage(void) {
-    fputs("usage: unband get <code> | scan | watch | caps\n", stderr);
+    fputs("usage: unband get <code> | set <code> <value> | scan | watch | caps\n", stderr);
     return 64;
 }
 
@@ -25,6 +25,14 @@ static int print_value(DDCMonitor monitor, uint8_t code) {
     }
     fprintf(stderr, "%02X %s\n", code, status == DDC_UNSUPPORTED ? "unsupported" : "no reply");
     return 1;
+}
+
+static int set_value(DDCMonitor monitor, uint8_t code, uint16_t value) {
+    if (!ddc_set(monitor, code, value)) {
+        fprintf(stderr, "%02X write failed\n", code);
+        return 1;
+    }
+    return print_value(monitor, code);
 }
 
 static int scan(DDCMonitor monitor) {
@@ -76,11 +84,14 @@ int main(int argc, char **argv) {
     if (argc < 2) return usage();
 
     unsigned long code = 0;
+    unsigned long value = 0;
     bool get = !strcmp(argv[1], "get") && argc == 3 && parse_hex(argv[2], 0xFF, &code);
+    bool set = !strcmp(argv[1], "set") && argc == 4 && parse_hex(argv[2], 0xFF, &code) &&
+               parse_hex(argv[3], 0xFFFF, &value);
     bool scanning = !strcmp(argv[1], "scan") && argc == 2;
     bool watching = !strcmp(argv[1], "watch") && argc == 2;
     bool caps = !strcmp(argv[1], "caps") && argc == 2;
-    if (!get && !scanning && !watching && !caps) return usage();
+    if (!get && !set && !scanning && !watching && !caps) return usage();
 
     DDCMonitor monitor = ddc_open_external();
     if (!monitor) {
@@ -90,6 +101,7 @@ int main(int argc, char **argv) {
 
     int result;
     if (get) result = print_value(monitor, (uint8_t)code);
+    else if (set) result = set_value(monitor, (uint8_t)code, (uint16_t)value);
     else if (scanning) result = scan(monitor);
     else if (watching) result = watch(monitor);
     else result = print_capabilities(monitor);

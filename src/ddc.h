@@ -20,4 +20,5 @@ typedef enum {
 
 DDCMonitor ddc_open_external(void);
 DDCStatus ddc_get(DDCMonitor monitor, uint8_t code, DDCValue *value);
+bool ddc_set(DDCMonitor monitor, uint8_t code, uint16_t value);
 bool ddc_capabilities(DDCMonitor monitor, char *text, size_t capacity);
