@@ -5,13 +5,14 @@
 #include "monitor.h"
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/IOKitLib.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <time.h>
 
 enum { FIX_ATTEMPTS = 10 };
 
-static const CFTimeInterval SETTLE_SECONDS = 1.0;
+static const CFTimeInterval SETTLE_SECONDS = 3.0;
 static const CFTimeInterval RETRY_SECONDS = 1.0;
 static const CFTimeInterval IDLE_SECONDS = 1.0e9;
 
@@ -64,20 +65,47 @@ static void display_changed(CGDirectDisplayID display, CGDisplayChangeSummaryFla
     (void)context;
     if (flags & kCGDisplayBeginConfigurationFlag) return;
     log_line("display %u changed, flags %X", display, flags);
-    if (flags & (kCGDisplayAddFlag | kCGDisplayRemoveFlag)) {
-        if (!CGDisplayIsBuiltin(display)) {
-            needs_fix = true;
-            attempts = 0;
-        }
-    }
     check_after(SETTLE_SECONDS);
+}
+
+static bool drain(io_iterator_t services) {
+    bool any = false;
+    io_service_t service;
+    while ((service = IOIteratorNext(services))) {
+        any = true;
+        IOObjectRelease(service);
+    }
+    return any;
+}
+
+static void link_established(void *context, io_iterator_t services) {
+    (void)context;
+    if (!drain(services)) return;
+    log_line("video link established");
+    needs_fix = true;
+    attempts = 0;
+    check_after(SETTLE_SECONDS);
+}
+
+static bool listen_for_links(void) {
+    IONotificationPortRef port = IONotificationPortCreate(kIOMainPortDefault);
+    if (!port) return false;
+    CFRunLoopAddSource(CFRunLoopGetMain(), IONotificationPortGetRunLoopSource(port), kCFRunLoopCommonModes);
+    io_iterator_t services;
+    if (IOServiceAddMatchingNotification(port, kIOFirstMatchNotification, IOServiceMatching("DCPAVServiceProxy"),
+                                         link_established, NULL, &services) != KERN_SUCCESS) {
+        return false;
+    }
+    drain(services);
+    return true;
 }
 
 int agent_run(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     timer = CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent(), IDLE_SECONDS, 0, 0, check, NULL);
     CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
-    if (CGDisplayRegisterReconfigurationCallback(display_changed, NULL) != kCGErrorSuccess) {
+    if (!listen_for_links() ||
+        CGDisplayRegisterReconfigurationCallback(display_changed, NULL) != kCGErrorSuccess) {
         fputs("could not listen for display changes\n", stderr);
         return 1;
     }
