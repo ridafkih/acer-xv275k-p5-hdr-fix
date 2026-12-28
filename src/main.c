@@ -8,7 +8,7 @@
 #include <time.h>
 
 static int usage(void) {
-    fputs("usage: unband get <code> | set <code> <value> | scan | watch | caps | fix | agent\n", stderr);
+    fputs("usage: acer-xv275k-p5-hdr-fix get <code> | set <code> <value> | scan | watch | caps | fix | agent\n", stderr);
     return 64;
 }
 

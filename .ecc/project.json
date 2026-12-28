@@ -2,10 +2,10 @@
   "provenance": {
     "kind": "inferred",
     "by": "ecc project init",
-    "at": "2026-12-28T09:06:25.434Z",
+    "at": "2026-12-28T09:08:32.705Z",
     "sources": [
       "Makefile"
     ],
-    "sourcesHash": "a4d29c42182168ddf822a7af987e3b7bb5fbf58b55153ba2e044f432711ed11e"
+    "sourcesHash": "ea0a9e3cc88a664884abfc3567ba37d26b7b05b6d3dbf52e0b031eb6b6e7ae21"
   }
 }

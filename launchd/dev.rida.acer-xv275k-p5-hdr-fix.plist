@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>dev.rida.unband</string>
+    <string>dev.rida.acer-xv275k-p5-hdr-fix</string>
     <key>ProgramArguments</key>
     <array>
         <string>@BINARY@</string>
