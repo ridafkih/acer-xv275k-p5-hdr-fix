@@ -15,5 +15,6 @@ Uses the private `IOAVService` API, so it is for personal use only.
     build/unband scan
     build/unband watch
     build/unband caps
+    build/unband fix
 
-Codes and values are hexadecimal VCP codes and values, such as `DC`. `watch` prints each control that changes. Only `set` writes to the monitor.
+Codes and values are hexadecimal VCP codes and values, such as `DC`. `watch` prints each control that changes. `fix` switches the colour mode (`E2`) away from HDR and back. Only `set` and `fix` write to the monitor.
