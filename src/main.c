@@ -47,6 +47,17 @@ static void print_change(uint8_t code, uint16_t before, uint16_t after) {
     printf("%s %02X %04X -> %04X\n", clock, code, before, after);
 }
 
+static bool echoes_previous_reply(DDCMonitor monitor, uint8_t code) {
+    const uint8_t references[] = {0x10, 0x12};
+    for (size_t i = 0; i < sizeof references; i++) {
+        DDCValue reference, value;
+        if (ddc_get(monitor, references[i], &reference) != DDC_OK) return false;
+        if (ddc_get(monitor, code, &value) != DDC_OK) return false;
+        if ((value.current & 0xFF) != (reference.current & 0xFF)) return false;
+    }
+    return true;
+}
+
 static int watch(DDCMonitor monitor) {
     uint8_t codes[256];
     uint16_t known[256];
@@ -54,6 +65,10 @@ static int watch(DDCMonitor monitor) {
     for (int code = 0; code <= 0xFF; code++) {
         DDCValue value;
         if (ddc_get(monitor, (uint8_t)code, &value) != DDC_OK) continue;
+        if (echoes_previous_reply(monitor, (uint8_t)code)) {
+            printf("skipping %02X, it echoes the previous reply\n", code);
+            continue;
+        }
         codes[count] = (uint8_t)code;
         known[count++] = value.current;
     }
