@@ -1,3 +1,4 @@
+#include "agent.h"
 #include "color_mode.h"
 #include "ddc.h"
 
@@ -7,7 +8,7 @@
 #include <time.h>
 
 static int usage(void) {
-    fputs("usage: unband get <code> | set <code> <value> | scan | watch | caps | fix\n", stderr);
+    fputs("usage: unband get <code> | set <code> <value> | scan | watch | caps | fix | agent\n", stderr);
     return 64;
 }
 
@@ -98,6 +99,8 @@ static int print_capabilities(DDCMonitor monitor) {
 
 int main(int argc, char **argv) {
     if (argc < 2) return usage();
+
+    if (!strcmp(argv[1], "agent") && argc == 2) return agent_run();
 
     unsigned long code = 0;
     unsigned long value = 0;
