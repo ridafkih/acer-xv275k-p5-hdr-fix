@@ -12,6 +12,7 @@ Uses the private `IOAVService` API, so it is for personal use only.
 
     build/unband get <code>
     build/unband scan
+    build/unband watch
     build/unband caps
 
-Codes are hexadecimal VCP codes, such as `DC`. All three commands only read from the monitor.
+Codes are hexadecimal VCP codes, such as `DC`. `watch` prints each control that changes. Every command only reads from the monitor.

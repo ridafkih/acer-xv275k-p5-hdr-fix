@@ -3,9 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static int usage(void) {
-    fputs("usage: unband get <code> | scan | caps\n", stderr);
+    fputs("usage: unband get <code> | scan | watch | caps\n", stderr);
     return 64;
 }
 
@@ -31,6 +32,36 @@ static int scan(DDCMonitor monitor) {
     return 0;
 }
 
+static void print_change(uint8_t code, uint16_t before, uint16_t after) {
+    char clock[16];
+    time_t now = time(NULL);
+    strftime(clock, sizeof clock, "%H:%M:%S", localtime(&now));
+    printf("%s %02X %04X -> %04X\n", clock, code, before, after);
+}
+
+static int watch(DDCMonitor monitor) {
+    uint8_t codes[256];
+    uint16_t known[256];
+    size_t count = 0;
+    for (int code = 0; code <= 0xFF; code++) {
+        DDCValue value;
+        if (ddc_get(monitor, (uint8_t)code, &value) != DDC_OK) continue;
+        codes[count] = (uint8_t)code;
+        known[count++] = value.current;
+    }
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    printf("watching %zu controls\n", count);
+
+    for (;;) {
+        for (size_t i = 0; i < count; i++) {
+            DDCValue value;
+            if (ddc_get(monitor, codes[i], &value) != DDC_OK || value.current == known[i]) continue;
+            print_change(codes[i], known[i], value.current);
+            known[i] = value.current;
+        }
+    }
+}
+
 static int print_capabilities(DDCMonitor monitor) {
     char text[8192];
     if (!ddc_capabilities(monitor, text, sizeof text)) {
@@ -47,8 +78,9 @@ int main(int argc, char **argv) {
     unsigned long code = 0;
     bool get = !strcmp(argv[1], "get") && argc == 3 && parse_hex(argv[2], 0xFF, &code);
     bool scanning = !strcmp(argv[1], "scan") && argc == 2;
+    bool watching = !strcmp(argv[1], "watch") && argc == 2;
     bool caps = !strcmp(argv[1], "caps") && argc == 2;
-    if (!get && !scanning && !caps) return usage();
+    if (!get && !scanning && !watching && !caps) return usage();
 
     DDCMonitor monitor = ddc_open_external();
     if (!monitor) {
@@ -56,7 +88,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    int result = get ? print_value(monitor, (uint8_t)code) : scanning ? scan(monitor) : print_capabilities(monitor);
+    int result;
+    if (get) result = print_value(monitor, (uint8_t)code);
+    else if (scanning) result = scan(monitor);
+    else if (watching) result = watch(monitor);
+    else result = print_capabilities(monitor);
     CFRelease(monitor);
     return result;
 }
