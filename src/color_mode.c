@@ -1,6 +1,8 @@
 #include "color_mode.h"
 
+#include "blackout.h"
 #include "ddc.h"
+#include "monitor.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -39,13 +41,19 @@ static bool switch_mode(DDCMonitor monitor, uint16_t mode) {
 }
 
 bool color_mode_reselect_hdr(void) {
+    CGDirectDisplayID display = monitor_find();
+    if (display == kCGNullDirectDisplay) return false;
+
     DDCMonitor monitor = ddc_open_external();
     if (!monitor) return false;
 
     bool reselected = false;
     if (is_supported_model(monitor)) {
+        Blackout blackout;
+        blackout_begin(&blackout, display);
         bool left = switch_mode(monitor, MODE_STANDARD);
         bool returned = switch_mode(monitor, MODE_HDR);
+        blackout_end(&blackout);
         reselected = left && returned;
     }
     CFRelease(monitor);
