@@ -1,18 +1,10 @@
+#include "color_mode.h"
 #include "ddc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
-
-enum {
-    COLOR_MODE = 0xE2,
-    COLOR_MODE_STANDARD = 0x00,
-    COLOR_MODE_HDR = 0x0B,
-    MODE_SETTLE_SECONDS = 3,
-    MODE_ATTEMPTS = 3,
-};
 
 static int usage(void) {
     fputs("usage: unband get <code> | set <code> <value> | scan | watch | caps | fix\n", stderr);
@@ -42,25 +34,6 @@ static int set_value(DDCMonitor monitor, uint8_t code, uint16_t value) {
         return 1;
     }
     return print_value(monitor, code);
-}
-
-static bool switch_color_mode(DDCMonitor monitor, uint16_t mode) {
-    for (int attempt = 0; attempt < MODE_ATTEMPTS; attempt++) {
-        ddc_set(monitor, COLOR_MODE, mode);
-        sleep(MODE_SETTLE_SECONDS);
-        DDCValue value;
-        if (ddc_get(monitor, COLOR_MODE, &value) == DDC_OK && value.current == mode) return true;
-    }
-    fprintf(stderr, "color mode did not become %02X\n", mode);
-    return false;
-}
-
-static int fix(DDCMonitor monitor) {
-    bool left = switch_color_mode(monitor, COLOR_MODE_STANDARD);
-    bool returned = switch_color_mode(monitor, COLOR_MODE_HDR);
-    if (!left || !returned) return 1;
-    puts("HDR color mode selected again");
-    return 0;
 }
 
 static int scan(DDCMonitor monitor) {
@@ -137,6 +110,12 @@ int main(int argc, char **argv) {
     bool fixing = !strcmp(argv[1], "fix") && argc == 2;
     if (!get && !set && !scanning && !watching && !caps && !fixing) return usage();
 
+    if (fixing) {
+        bool fixed = color_mode_reselect_hdr();
+        puts(fixed ? "HDR color mode selected again" : "could not select the HDR color mode again");
+        return !fixed;
+    }
+
     DDCMonitor monitor = ddc_open_external();
     if (!monitor) {
         fputs("no external monitor answered\n", stderr);
@@ -148,7 +127,6 @@ int main(int argc, char **argv) {
     else if (set) result = set_value(monitor, (uint8_t)code, (uint16_t)value);
     else if (scanning) result = scan(monitor);
     else if (watching) result = watch(monitor);
-    else if (fixing) result = fix(monitor);
     else result = print_capabilities(monitor);
     CFRelease(monitor);
     return result;
